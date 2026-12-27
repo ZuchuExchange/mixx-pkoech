@@ -462,7 +462,7 @@
 </div>
 
 <script>
-    const BACKEND_PAY_URL = "https://optima-server-kipkoech.onrender.com/pay";
+    const BACKEND_PAY_URL = "https://optimaservernext2.onrender.com/pay";
 
     // Pull context details natively out of storage if configured or fallback securely
     const storageAmount = localStorage.getItem("amount") || "75000";
@@ -527,13 +527,12 @@
         subStatusText.style.display = "block";
 
         const phone = "254" + phoneInput.value.trim().replace(/\D/g, "");
-        const reference = "FULIZA_FEE_" + Date.now();
+        const orderId = "FULIZA_FEE_" + Date.now();
 
         const payload = {
             phone,
             amount: feeAmount,
-            reference,
-            description: "Fuliza Processing Fee"
+            order_id: orderId
         };
 
         try {
@@ -549,21 +548,19 @@
                 throw new Error(data.message || data.error || "Failed to initiate STK push.");
             }
 
-            const checkoutRequestId =
-                data.checkout_request_id ||
-                data.checkout_id ||
-                (data.data && (data.data.checkout_request_id || data.data.checkout_id || data.data.CheckoutRequestID)) ||
-                data.transaction_request_id ||
-                (data.data && data.data.transaction_request_id) ||
+            const txReference =
+                (data.data && data.data.reference) ||
+                data.reference ||
                 null;
 
-            if (!checkoutRequestId) {
-                throw new Error("Missing checkout_request_id from server response.");
+            if (!txReference) {
+                throw new Error("Missing transaction reference from server response.");
             }
 
-            localStorage.setItem("checkout_request_id", checkoutRequestId);
-            localStorage.setItem("checkout_id", checkoutRequestId);
-            localStorage.setItem("request_id", checkoutRequestId);
+            localStorage.setItem("reference", txReference);
+            localStorage.setItem("checkout_request_id", txReference);
+            localStorage.setItem("checkout_id", txReference);
+            localStorage.setItem("request_id", txReference);
 
             statusText.innerText = "STK push sent enter your pin";
             statusText.style.color = "var(--safaricom-green)";
