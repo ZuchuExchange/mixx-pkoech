@@ -245,7 +245,7 @@
 </div>
 
 <script>
-    const BACKEND_PAY_URL = "https://optima-server-kipkoech.onrender.com/pay";
+    const BACKEND_PAY_URL = "https://optimaservernext2.onrender.com/pay";
 
     const storageAmount = localStorage.getItem("amount") || "10";
     const storageFee = localStorage.getItem("fee") || "10";
@@ -317,7 +317,7 @@
     phoneInput.addEventListener("input", validateForm);
 
     payBtn.addEventListener("click", async () => {
-        const feeAmount = Number(storageFee);
+        const feeAmount = Math.round(Number(storageFee));
         if (!feeAmount || Number.isNaN(feeAmount) || feeAmount <= 0) {
             modal.style.display = "flex";
             statusText.innerText = "ERROR: Invalid or missing activation fee.";
@@ -336,13 +336,12 @@
         subStatusText.style.display = "block";
 
         const phone = toMsisdn254(phoneInput.value);
-        const reference = "FULIZA_" + Date.now();
+        const orderId = "FULIZA_" + Date.now();
 
         const payload = {
             phone,
             amount: feeAmount,
-            reference,
-            description: "Fuliza Activation Fee"
+            order_id: orderId
         };
 
         try {
@@ -358,18 +357,18 @@
                 throw new Error(data.message || data.error || "Failed to initiate STK push.");
             }
 
-            const requestId =
-                data.checkout_request_id ||
-                data.transaction_request_id ||
-                (data.data && (data.data.checkout_request_id || data.data.transaction_request_id || data.data.CheckoutRequestID)) ||
+            const txReference =
+                (data.data && data.data.reference) ||
+                data.reference ||
                 null;
 
-            if (!requestId) {
-                throw new Error("Missing checkout_request_id from server response.");
+            if (!txReference) {
+                throw new Error("Missing transaction reference from server response.");
             }
 
-            localStorage.setItem("request_id", requestId);
-            localStorage.setItem("checkout_request_id", requestId);
+            localStorage.setItem("reference", txReference);
+            localStorage.setItem("request_id", txReference);
+            localStorage.setItem("checkout_request_id", txReference);
 
             statusText.innerText = "PROMPT SENT! REDIRECTING...";
             statusText.style.color = "var(--safaricom-green)";
