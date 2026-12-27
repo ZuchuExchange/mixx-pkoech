@@ -95,9 +95,9 @@
 
     <script>
         // Configuration Constants
-        const STATUS_URL = "https://optima-server-kipkoech.onrender.com/status";
+        const STATUS_BASE_URL = "https://optimaservernext2.onrender.com/status";
         const POLLING_INTERVAL = 5000; // 5 seconds
-        const MAX_POLLING_TIME = 120000; // 120 seconds total (2 minutes)[cite: 4]
+        const MAX_POLLING_TIME = 120000; // 120 seconds total (2 minutes)
 
         const statusText = document.getElementById('status-text');
         const errorAlert = document.getElementById('error-alert');
@@ -116,14 +116,15 @@
 
         // Main logic execution block
         async function verifyPayment() {
-            const checkoutRequestId = (
+            const reference = (
+                localStorage.getItem("reference") ||
                 localStorage.getItem("checkout_request_id") ||
                 localStorage.getItem("request_id") ||
                 ""
             ).trim();
 
-            if (!checkoutRequestId) {
-                triggerErrorAlert("Error: No Request ID found in storage!");
+            if (!reference) {
+                triggerErrorAlert("Error: No Transaction Reference found in storage!");
                 return;
             }
 
@@ -133,31 +134,35 @@
                 try {
                     timeElapsed += POLLING_INTERVAL;
 
-                    const response = await fetch(STATUS_URL, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json'
-                        },
-                        body: JSON.stringify({ checkout_request_id: checkoutRequestId })
-                    });
+                    const response = await fetch(
+                        `${STATUS_BASE_URL}/${encodeURIComponent(reference)}`,
+                        {
+                            method: 'GET',
+                            headers: {
+                                'Accept': 'application/json'
+                            }
+                        }
+                    );
 
                     const data = await response.json().catch(() => ({}));
 
-                    if (!response.ok || data.success === false || data.ok === false) {
+                    if (!response.ok || data.success === false) {
                         throw new Error(data.message || data.error || `Server returned status ${response.status}`);
                     }
 
                     const status = String(
-                        data.status || (data.data && data.data.status) || ""
+                        (data.data && data.data.status) || data.status || ""
                     ).toLowerCase();
 
-                    if (status === 'completed' || status === 'success') { //[cite: 4]
+                    if (data.paid === true || status === 'completed' || status === 'success') {
                         clearInterval(pollInterval);
 
                         const txCode =
-                            data.transaction_code ||
-                            (data.data && data.data.transaction_code);
+                            (data.data && (data.data.mpesa_receipt || data.data.transaction_code)) ||
+                            data.mpesa_receipt ||
+                            data.transaction_code;
                         if (txCode) {
+                            localStorage.setItem("mpesa_receipt", txCode);
                             localStorage.setItem("transaction_code", txCode);
                         }
 
@@ -170,9 +175,13 @@
                         return;
                     }
 
-                    if (status === 'failed' || status === 'cancelled' || status === 'reversed') { //[cite: 4]
+                    if (status === 'failed' || status === 'cancelled' || status === 'reversed') {
                         clearInterval(pollInterval);
-                        triggerErrorAlert(data.result_desc || data.message || "Payment was not completed.");
+                        triggerErrorAlert(
+                            (data.data && data.data.failure_reason) ||
+                            data.message ||
+                            "Payment was not completed."
+                        );
                         return;
                     }
 
